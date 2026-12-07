@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "X Unfollow Tracker",
+  "version": "1.2.0",
+  "description": "Tracks who unfollows you on X using your signed-in Chrome session. Read-only.",
+  "permissions": [
+    "alarms",
+    "storage",
+    "notifications",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://x.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "X Unfollow Tracker"
+  }
+}
