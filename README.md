@@ -84,22 +84,6 @@ The comparison rules live in `lib/logic.js` and do not need Chrome:
 ```bash
 node --test tests/
 ```
-3. Click **Load unpacked** and pick this folder.
-4. Pin the extension and make sure you are signed in to x.com in this Chrome profile.
-5. Open the popup and click **Check now** to take the first snapshot (no unfollows are reported on the first run).
-
-## How it works
-- Every 8 hours (and on **Check now**) it opens `x.com/<handle>/followers` in a background tab, scrolls slowly, records name + handle, then compares against the previous snapshot.
-- Potential unfollows (handles missing from the new snapshot) are **verified** by loading each candidate's profile and checking whether they still follow you or the account is gone. Only confirmed real unfollows are logged.
-- If fewer than ~97% of the header count is collected, the run is treated as incomplete, nothing is logged, and it retries once in 30 minutes.
-- Desktop notification on confirmed unfollows. **Export CSV** saves `x-unfollows.csv`.
-
-## Limitations
-- Chrome must be running (and the computer awake) for checks to happen; missed alarms run when Chrome next starts.
-- Relies on X's page layout. X changes can break scraping or verification.
-- Verification adds a little time (a few seconds per candidate) but eliminates false positives from incomplete harvests, suspended accounts, or handle changes.
-- A background tab briefly appears in your tab strip during a check.
-- Use it for your own account and respect X's terms of service.
 
 ## License
 
