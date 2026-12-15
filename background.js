@@ -90,6 +90,14 @@ function readHeaderCount() {
   return null;
 }
 
+// Runs in the page: determine relationship / account status for verification.
+function checkRelationship() {
+  const bodyText = document.body.innerText || '';
+  if (/Account suspended|This account doesn.?t exist|doesn.?t exist/i.test(bodyText)) return 'gone';
+  if (/Follows you/i.test(bodyText)) return 'follows';
+  return 'not_following';
+}
+
 async function runCheck(isRetry) {
   if (running) return { ok: false, error: 'Check already running' };
   running = true;
@@ -119,7 +127,7 @@ async function runCheck(isRetry) {
     if (!result || result.error) throw new Error((result && result.error) || 'No result from page');
     dbg.collected = Object.keys(result.followers).length;
     dbg.steps = result.steps; dbg.stopReason = result.stopReason;
-    return await processResult(result.followers, header, now, isRetry);
+    return await processResult(result.followers, header, now, isRetry, tab.id);
   } catch (e) {
     await setStatus({ state: 'error', at: now, message: String(e.message || e) });
     return { ok: false, error: String(e.message || e) };
@@ -138,7 +146,7 @@ async function incomplete(now, isRetry, why) {
   return { ok: false, error: 'Incomplete: ' + why };
 }
 
-async function processResult(followers, header, now, isRetry) {
+async function processResult(followers, header, now, isRetry, tabId) {
   const { snapshot, unfollows = [] } = await chrome.storage.local.get(['snapshot', 'unfollows']);
   const count = Object.keys(followers).length;
   if (count === 0) throw new Error('Collected 0 followers (signed out, or X layout changed?)');
@@ -158,25 +166,46 @@ async function processResult(followers, header, now, isRetry) {
     return { ok: true, count, rebaselined: true };
   }
 
-  const fresh = [];
+  const candidates = [];
   for (const [h, name] of Object.entries(snapshot.followers)) {
-    if (!(h in followers)) fresh.push({ handle: h, name, last_seen: snapshot.time, first_missing: now });
+    if (!(h in followers)) candidates.push({ handle: h, name, last_seen: snapshot.time, first_missing: now });
   }
   const bothExact = header.exact && snapshot.header.exact;
   const allowed = bothExact ? Math.max(0, snapshot.header.value - header.value) + 3
                             : 3 + Math.ceil(header.value * 0.02);
-  if (fresh.length > allowed) return incomplete(now, isRetry,
-    `${fresh.length} handles missing but header count only allows ≤ ${allowed}.`);
+  if (candidates.length > allowed) return incomplete(now, isRetry,
+    `${candidates.length} handles missing but header count only allows ≤ ${allowed}.`);
 
-  if (fresh.length) {
-    await chrome.storage.local.set({ unfollows: unfollows.concat(fresh) });
+  // Verify each candidate against their actual profile.
+  const confirmed = [];
+  if (candidates.length && tabId) {
+    await setStatus({ state: 'verifying', at: now, message: `Verifying ${candidates.length} potential unfollow${candidates.length > 1 ? 's' : ''}…` });
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      try {
+        await loadInTab(tabId, `https://x.com/${c.handle}`);
+        const [check] = await chrome.scripting.executeScript({ target: { tabId }, func: checkRelationship });
+        const status = check && check.result;
+        if (status === 'not_following') {
+          confirmed.push(c);
+        }
+        // 'follows' = still following (false positive, skip); 'gone' = suspended/deleted (skip or log separately if desired)
+      } catch (e) {
+        // On error, skip to avoid false positive
+      }
+      await sleep(1500); // gentle pacing
+    }
+  }
+
+  if (confirmed.length) {
+    await chrome.storage.local.set({ unfollows: unfollows.concat(confirmed) });
     chrome.notifications.create('unf-' + now, {
       type: 'basic', iconUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAABMElEQVR4nO3RMQ0AIADAMMAHyjGJBGT0YFWwZHOfO+IsHfC7BmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAawDWAKwBWAOwBmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAawDWAKwBWAOwBmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAawDWAKwBWAOwBmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAawDWAKwBWAOwBmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAawDWAKwBWAOwBmANwBqANQBrANYA7AHorgKoWW9magAAAABJRU5ErkJggg==',
-      title: `${fresh.length} unfollow${fresh.length > 1 ? 's' : ''} on X`,
-      message: fresh.slice(0, 5).map(f => `${f.name} (@${f.handle})`).join('\n') + (fresh.length > 5 ? '\n…' : '')
+      title: `${confirmed.length} unfollow${confirmed.length > 1 ? 's' : ''} on X`,
+      message: confirmed.slice(0, 5).map(f => `${f.name} (@${f.handle})`).join('\n') + (confirmed.length > 5 ? '\n…' : '')
     });
   }
   await save();
-  await setStatus({ state: 'ok', at: now, count });
-  return { ok: true, count };
+  await setStatus({ state: 'ok', at: now, count, message: candidates.length ? `Verified: ${confirmed.length} real unfollow${confirmed.length !== 1 ? 's' : ''} of ${candidates.length} candidates.` : null });
+  return { ok: true, count, verified: confirmed.length, candidates: candidates.length };
 }
