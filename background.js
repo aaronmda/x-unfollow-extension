@@ -269,6 +269,14 @@ function statusMessage(outcome, incoming, isRetry) {
   return parts.join(' ') + countsPhrase(incoming);
 }
 
+// Runs in the page: determine relationship / account status for verification.
+function checkRelationship() {
+  const bodyText = document.body.innerText || '';
+  if (/Account suspended|This account doesn.?t exist|doesn.?t exist/i.test(bodyText)) return 'gone';
+  if (/Follows you/i.test(bodyText)) return 'follows';
+  return 'not_following';
+}
+
 async function runCheck(isRetry) {
   if (running) return { ok: false, error: 'Check already running' };
   if (!validHandle(HANDLE)) {
