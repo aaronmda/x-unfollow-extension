@@ -1,10 +1,48 @@
-<!doctype html><html><head><meta charset="utf-8"><style>
-body{font:13px system-ui,sans-serif;width:380px;margin:10px}
-button{margin-right:6px}#list{max-height:360px;overflow:auto;margin-top:8px}
-.u{border-bottom:1px solid #ddd;padding:5px 0}.s{color:#666;font-size:12px}
-</style></head><body>
-<b>X Unfollow Tracker</b>
-<div id="status" class="s"></div>
-<div style="margin-top:6px"><button id="check">Check now</button><button id="csv">Export CSV</button></div><div style="margin-top:6px"><button id="reset" style="background:#fde68a">Reset baseline (re-scan from scratch)</button><button id="clear" style="background:#fecaca">Clear unfollow log</button></div>
-<div id="dbg" class="s" style="margin-top:6px;font-family:monospace;font-size:11px"></div><div id="prog" class="s" style="margin-top:6px;font-weight:bold"></div><div id="list"></div>
-<script src="popup.js"></script></body></html>
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px system-ui, sans-serif; width: 420px; margin: 12px; color: #111; }
+  button { margin: 0 6px 6px 0; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  h2 { font-size: 12px; margin: 12px 0 4px; }
+  .counts { background: #f4f4f5; border-radius: 8px; padding: 8px 10px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .k { color: #444; }
+  .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .note, .s { color: #555; font-size: 12px; line-height: 1.4; }
+  .note { margin: 6px 0 0; }
+  #list, #pending, #other { max-height: 180px; overflow: auto; }
+  .u { border-bottom: 1px solid #e5e5e5; padding: 5px 0; }
+  .tag { color: #666; font-size: 12px; }
+  #dbg { margin-top: 8px; font-family: ui-monospace, monospace; font-size: 11px; color: #666; }
+  #prog { margin-top: 6px; font-weight: 700; }
+</style>
+</head>
+<body>
+  <h1>X Unfollow Tracker</h1>
+  <div id="counts" class="counts"></div>
+  <p id="note" class="note"></p>
+  <div id="status" class="s"></div>
+  <div style="margin-top:8px">
+    <button id="check">Check now</button>
+    <button id="csv">Export CSV</button>
+  </div>
+  <div>
+    <button id="reset" style="background:#fde68a">Reset baseline</button>
+    <button id="clear" style="background:#fecaca">Clear unfollow log</button>
+  </div>
+  <div id="prog"></div>
+  <h2 id="pending-h" hidden>Waiting for confirmation</h2>
+  <div id="pending"></div>
+  <h2 id="rename-h" hidden>Renames</h2>
+  <div id="renames"></div>
+  <h2 id="other-h" hidden>Not counted as unfollows</h2>
+  <div id="other"></div>
+  <h2>Confirmed unfollows</h2>
+  <div id="list"></div>
+  <div id="dbg"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
